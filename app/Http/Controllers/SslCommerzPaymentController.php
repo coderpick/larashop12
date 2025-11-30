@@ -10,6 +10,7 @@ class SslCommerzPaymentController extends Controller
 {
     public function success(Request $request)
     {
+        //return $request;
 
         $tran_id = $request->input('tran_id');
         $amount = $request->input('amount');
@@ -20,9 +21,9 @@ class SslCommerzPaymentController extends Controller
         // Check order status in order tabel against the transaction id or order id.
         $order_details = DB::table('orders')
             ->where('tran_id', $tran_id)
-            ->select('tran_id', 'status', 'currency', 'amount')->first();
+            ->select('tran_id', 'payment_status', 'currency', 'amount')->first();
 
-        if ($order_details->status == 'Pending') {
+        if ($order_details->payment_status == 'Pending') {
             $validation = $sslc->orderValidate($request->all(), $tran_id, $amount, $currency);
 
             if ($validation) {
@@ -33,15 +34,23 @@ class SslCommerzPaymentController extends Controller
                 */
                 $update_product = DB::table('orders')
                     ->where('tran_id', $tran_id)
-                    ->update(['status' => 'Processing']);
+                    ->update([
+                        'payment_status' => 'Successful',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
 
-                echo '<br >Transaction is successfully Completed';
+                notyf()->success('Transaction is successfully Completed');
+
+                return redirect('/');
             }
-        } elseif ($order_details->status == 'Processing' || $order_details->status == 'Complete') {
+        } elseif ($order_details->payment_status == 'Processing' || $order_details->payment_status == 'Complete') {
             /*
              That means through IPN Order status already updated. Now you can just show the customer that transaction is completed. No need to udate database.
              */
-            echo 'Transaction is successfully Completed';
+            notyf()->success('Transaction is successfully Completed');
+
+            return redirect('/');
         } else {
             // That means something wrong happened. You can redirect customer to your product page.
             echo 'Invalid Transaction';
@@ -56,14 +65,14 @@ class SslCommerzPaymentController extends Controller
 
         $order_details = DB::table('orders')
             ->where('tran_id', $tran_id)
-            ->select('tran_id', 'status', 'currency', 'amount')->first();
+            ->select('tran_id', 'payment_status', 'currency', 'amount')->first();
 
-        if ($order_details->status == 'Pending') {
+        if ($order_details->payment_status == 'Pending') {
             $update_product = DB::table('orders')
                 ->where('tran_id', $tran_id)
                 ->update(['status' => 'Failed']);
             echo 'Transaction is Falied';
-        } elseif ($order_details->status == 'Processing' || $order_details->status == 'Complete') {
+        } elseif ($order_details->payment_status == 'Processing' || $order_details->payment_status == 'Complete') {
             echo 'Transaction is already Successful';
         } else {
             echo 'Transaction is Invalid';
@@ -77,14 +86,14 @@ class SslCommerzPaymentController extends Controller
 
         $order_details = DB::table('orders')
             ->where('tran_id', $tran_id)
-            ->select('tran_id', 'status', 'currency', 'amount')->first();
+            ->select('tran_id', 'payment_status', 'currency', 'amount')->first();
 
-        if ($order_details->status == 'Pending') {
+        if ($order_details->payment_status == 'Pending') {
             $update_product = DB::table('orders')
                 ->where('tran_id', $tran_id)
-                ->update(['status' => 'Canceled']);
+                ->update(['payment_status' => 'Canceled']);
             echo 'Transaction is Cancel';
-        } elseif ($order_details->status == 'Processing' || $order_details->status == 'Complete') {
+        } elseif ($order_details->payment_status == 'Processing' || $order_details->payment_status == 'Complete') {
             echo 'Transaction is already Successful';
         } else {
             echo 'Transaction is Invalid';
@@ -101,9 +110,9 @@ class SslCommerzPaymentController extends Controller
             // Check order status in order tabel against the transaction id or order id.
             $order_details = DB::table('orders')
                 ->where('tran_id', $tran_id)
-                ->select('tran_id', 'status', 'currency', 'amount')->first();
+                ->select('tran_id', 'payment_status', 'currency', 'amount')->first();
 
-            if ($order_details->status == 'Pending') {
+            if ($order_details->payment_status == 'Pending') {
                 $sslc = new SslCommerzNotification;
                 $validation = $sslc->orderValidate($request->all(), $tran_id, $order_details->amount, $order_details->currency);
                 if ($validation == true) {
@@ -114,11 +123,11 @@ class SslCommerzPaymentController extends Controller
                     */
                     $update_product = DB::table('orders')
                         ->where('tran_id', $tran_id)
-                        ->update(['status' => 'Processing']);
+                        ->update(['payment_status' => 'Processing']);
 
                     echo 'Transaction is successfully Completed';
                 }
-            } elseif ($order_details->status == 'Processing' || $order_details->status == 'Complete') {
+            } elseif ($order_details->payment_status == 'Processing' || $order_details->payment_status == 'Complete') {
 
                 // That means Order status already updated. No need to udate database.
 
